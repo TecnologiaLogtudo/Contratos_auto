@@ -271,3 +271,60 @@ def test_dialog_guard_detectar_erro_negocio_fontes_variadas():
 
     msg = DialogGuard.detectar_erro_negocio(mock_page)
     assert msg == "Mercadoria sem peso ou cubagem informada."
+
+
+def test_dialog_guard_nao_clica_link_sem_escopo_de_modal():
+    """Garante que DialogGuard nunca clica em links ou botões soltos fora de um contêiner de modal."""
+    mock_page = MagicMock()
+    selectors_consultados = []
+
+    def locator_mock(selector):
+        selectors_consultados.append(selector)
+        loc = MagicMock()
+        # Simula que um seletor sem escopo existiria na página normal, mas seletores de modal não
+        if selector in ('a:has-text("Sim")', 'button:has-text("Sim")'):
+            loc.count.return_value = 1
+            loc.first.is_visible.return_value = True
+        else:
+            loc.count.return_value = 0
+            loc.first.is_visible.return_value = False
+        return loc
+
+    mock_page.locator.side_effect = locator_mock
+
+    res = DialogGuard.dismiss_all_popups(mock_page)
+
+    assert res is False
+    assert 'a:has-text("Sim")' not in selectors_consultados
+    assert 'button:has-text("Sim")' not in selectors_consultados
+
+
+def test_dialog_guard_clica_botao_suspender_em_modal():
+    """Valida que DialogGuard fecha modais jQuery UI que exibem botão 'Suspender'."""
+    mock_page = MagicMock()
+
+    mock_dialog_loc = MagicMock()
+    mock_dialog_loc.count.return_value = 1
+    mock_dialog_loc.locator.return_value.first.is_visible.return_value = False
+
+    mock_btn_suspender = MagicMock()
+    mock_btn_suspender.is_visible.return_value = True
+
+    def locator_mock(selector):
+        if selector == ".ui-dialog:visible":
+            return mock_dialog_loc
+        if selector == '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Suspender")':
+            loc = MagicMock()
+            loc.first = mock_btn_suspender
+            return loc
+        loc = MagicMock()
+        loc.count.return_value = 0
+        loc.first.is_visible.return_value = False
+        return loc
+
+    mock_page.locator.side_effect = locator_mock
+
+    res = DialogGuard.dismiss_all_popups(mock_page)
+
+    assert res is True
+    mock_btn_suspender.click.assert_called_once()

@@ -155,3 +155,12 @@ Memória compartilhada para coordenação de trabalho entre agentes e projetos. 
      - `tests/test_transicao_fase4_5.py`: testes para sucesso imediato, modais SweetAlert, avisos de peso/cubagem, aborto antecipado com erro de negócio/validação e telemetria de diagnóstico no timeout (R5).
 - Validação: 116 testes executados e 116 aprovados (100% verde) em 8.92s via `.venv\Scripts\python.exe -m pytest`.
 - Riscos e pendências: risco nulo; todas as alterações mantêm isolamento rigoroso, retrocompatibilidade com fluxos existentes e suíte completa de testes unitários herméticos.
+
+## 2026-12-03 — Correção do DialogGuard (seletores sem escopo + botão Suspender) e remoção de screenshots redundantes
+- Objetivo: corrigir falha em produção no job `031226-00001` (cotação `20116724`), onde o `DialogGuard` clicou em `a:has-text("Sim")` fora de modal e redirecionou o navegador para *Ordem de Carregamento*, causando timeout de `dados_agencias_id`, recuperação em nova aba e geração de 3 screenshots e múltiplos vídeos.
+- Mudanças realizadas:
+  1. `backend/app/engine/dialog_guard.py`: escopados todos os seletores de fechamento para dentro de contêineres de modal visíveis (`.ui-dialog:visible`, `.swal2-container:visible`, `.sweet-alert:visible`, `.modal:visible`, `[role="dialog"]:visible`), removendo seletores soltos como `a:has-text("Sim")` e adicionando suporte aos botões `"Suspender"` e `"Fechar"`.
+  2. `backend/app/infrastructure/worker.py`: filtrado `screenshot_cb` para salvar como `SCREENSHOT_ERROR` apenas capturas `falha_*` / `erro_*` (ignorando `login_sucesso` e `sucesso_*`) e removida a captura duplicada pós-reset quando `process_single_item` retorna `sucesso=False`.
+  3. `tests/test_transicao_fase4_5.py`: adicionados testes `test_dialog_guard_nao_clica_link_sem_escopo_de_modal` e `test_dialog_guard_clica_botao_suspender_em_modal`.
+- Validação: 118 testes aprovados no pytest (100% verde) em 7.04s.
+- Riscos e pendências: alterações ainda locais (pendente commit/push e deploy na VPS após aprovação).

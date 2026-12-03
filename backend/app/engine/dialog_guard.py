@@ -47,30 +47,27 @@ class DialogGuard:
                 elif log_callback:
                     log_callback(f"[Popup] {prefix}Modal jQuery UI detectado. Fechando...", "AVISO")
 
-                # Clica em botões de confirmação/fechamento
+                # Clica em botões de confirmação/fechamento dentro do diálogo jQuery UI
+                dialog_labels = (
+                    "OK",
+                    "Sim",
+                    "Confirmar",
+                    "Continuar",
+                    "Prosseguir",
+                    "Ciente",
+                    "Aceitar",
+                    "Suspender",
+                    "Fechar",
+                )
                 btn_selectors = [
                     'div[aria-describedby="dialogo_distancia_km"] button',
                     '#dialogo_distancia_km ~ .ui-dialog-buttonpane button',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("OK")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Sim")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Confirmar")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Continuar")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Prosseguir")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Ciente")',
-                    '.ui-dialog:visible .ui-dialog-buttonpane button:has-text("Aceitar")',
+                    *[f'.ui-dialog:visible .ui-dialog-buttonpane button:has-text("{lbl}")' for lbl in dialog_labels],
                     '.ui-dialog:visible .ui-dialog-buttonpane button',
-                    '.ui-dialog:visible .ui-dialog-buttonset button:has-text("OK")',
-                    '.ui-dialog:visible .ui-dialog-buttonset button:has-text("Sim")',
-                    '.ui-dialog:visible .ui-dialog-buttonset button:has-text("Confirmar")',
-                    '.ui-dialog:visible .ui-dialog-buttonset button:has-text("Continuar")',
-                    '.ui-dialog:visible button:has-text("OK")',
+                    *[f'.ui-dialog:visible .ui-dialog-buttonset button:has-text("{lbl}")' for lbl in dialog_labels],
+                    *[f'.ui-dialog:visible button:has-text("{lbl}")' for lbl in dialog_labels],
                     '.ui-dialog:visible .ui-button:has-text("OK")',
-                    '.ui-dialog:visible button:has-text("Sim")',
-                    '.ui-dialog:visible button:has-text("Confirmar")',
-                    '.ui-dialog:visible button:has-text("Continuar")',
-                    '.ui-dialog:visible button:has-text("Prosseguir")',
-                    '.ui-dialog:visible button:has-text("Ciente")',
-                    '.ui-dialog:visible button:has-text("Aceitar")',
+                    *[f'.ui-dialog:visible a:has-text("{lbl}")' for lbl in ("Suspender", "Fechar", "OK", "Sim")],
                     '.ui-dialog:visible button.ui-dialog-titlebar-close',
                     '.ui-dialog:visible .ui-dialog-titlebar-close',
                 ]
@@ -102,7 +99,21 @@ class DialogGuard:
         except Exception:
             pass
 
-        # 2. SweetAlert (v1 e v2) & Modais Genéricos / Bootstrap
+        # 2. SweetAlert (v1 e v2) & Modais Genéricos / Bootstrap (sempre escopados ao contêiner do modal)
+        modal_labels = (
+            "OK",
+            "Sim",
+            "Confirmar",
+            "Continuar",
+            "Prosseguir",
+            "Ciente",
+            "Aceitar",
+            "Concordo",
+            "Entendi",
+            "Suspender",
+            "Fechar",
+        )
+        modal_containers = (".swal2-container:visible", ".sweet-alert:visible", ".modal:visible", '[role="dialog"]:visible')
         other_selectors = [
             # SweetAlert 2
             '.swal2-confirm',
@@ -112,31 +123,14 @@ class DialogGuard:
             # SweetAlert 1
             '.sweet-alert button.confirm',
             '.sweet-alert .sa-confirm-button-container button',
-            # Botões afirmativos comuns
-            'button:has-text("OK")',
-            'button:has-text("Sim")',
-            'button:has-text("Confirmar")',
-            'button:has-text("Continuar")',
-            'button:has-text("Prosseguir")',
-            'button:has-text("Ciente")',
-            'button:has-text("Aceitar")',
-            'button:has-text("Concordo")',
-            'button:has-text("Entendi")',
-            'input[type="button"][value="OK"]',
-            'input[type="button"][value="Sim"]',
-            'input[type="button"][value="Confirmar"]',
-            'input[type="button"][value="Continuar"]',
-            'input[type="submit"][value="OK"]',
-            'input[type="submit"][value="Sim"]',
-            'input[type="submit"][value="Confirmar"]',
-            'a:has-text("OK")',
-            'a:has-text("Sim")',
-            'a:has-text("Confirmar")',
-            'a:has-text("Continuar")',
-            'a:has-text("Prosseguir")',
+            # Modais Bootstrap / ARIA / SweetAlert escopados
+            *[f'{container} button:has-text("{lbl}")' for container in modal_containers for lbl in modal_labels],
+            *[f'{container} a:has-text("{lbl}")' for container in modal_containers for lbl in ("Suspender", "Fechar", "OK", "Sim", "Confirmar", "Continuar")],
+            *[f'{container} input[type="button"][value="{lbl}"]' for container in modal_containers for lbl in ("OK", "Sim", "Confirmar", "Continuar", "Suspender", "Fechar")],
+            *[f'{container} input[type="submit"][value="{lbl}"]' for container in modal_containers for lbl in ("OK", "Sim", "Confirmar")],
             '.modal:visible .modal-footer button.btn-primary',
             '.modal:visible .modal-footer button:not(.btn-secondary)',
-            '.modal-footer button',
+            '.modal:visible .modal-footer button',
         ]
         for sel in other_selectors:
             try:

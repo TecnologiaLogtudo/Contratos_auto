@@ -159,6 +159,8 @@ class JobWorker:
             )
 
         def screenshot_cb(name: str, image_bytes: bytes, cotacao: Optional[str] = None) -> None:
+            if not (name.startswith("falha_") or name.startswith("erro_")):
+                return
             try:
                 cotacao_str = cotacao or (name.split("_")[-1] if "cotacao" in name else "GERAL")
                 art_id = self.artifacts.save_error_screenshot(
@@ -259,14 +261,6 @@ class JobWorker:
                             duration_seconds=item_duration,
                         )
                         self._save_and_register_report(excel_proc)
-
-                        # Se houver captura de tela em caso de erro
-                        if runner.page:
-                            try:
-                                sc_bytes = runner.page.screenshot(full_page=True)
-                                self.artifacts.save_error_screenshot(self.job_id, item.nro_cotacao, sc_bytes)
-                            except Exception as e:
-                                logger.error(f"Falha ao salvar screenshot de erro: {e}")
                 except Exception as item_exc:
                     report_exception(item_exc, component="worker_item")
                     item_duration = time.time() - item_start
