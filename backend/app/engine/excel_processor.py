@@ -17,9 +17,9 @@ from ..domain.errors import SpreadsheetValidationError
 from .sanitizer import sanitize_bsoft_xls, sanitize_bsoft_xlsx, NormalizedSpreadsheet
 from .strategies.lactalis_strategy import extrair_numero_nf
 
-# Regex aprimorado para placas brasileiras com word boundaries
+# Regex aprimorado para placas brasileiras com word boundaries (suporta hífen/espaço em Mercosul como POW4-F33)
 PLACA_REGEX = re.compile(
-    r'\b((?:[A-Z]{3}[ -]?(?:\d{4}|\d[A-Z]\d{2}))|(?:[A-Z]{3} ?[A-Z]{2}\d{2}))\b',
+    r'\b((?:[A-Z]{3}[ -]?(?:\d{4}|\d[ -]?[A-Z]\d{2}))|(?:[A-Z]{3} ?[A-Z]{2}\d{2}))\b',
     re.IGNORECASE
 )
 

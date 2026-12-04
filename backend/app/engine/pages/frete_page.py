@@ -463,7 +463,7 @@ class FretePage:
                 pass
 
             try:
-                if self.page.locator(primeiro_campo_fase5).is_visible(timeout=300):
+                if self.page.locator(primeiro_campo_fase5).first.is_visible(timeout=300):
                     return
             except Exception:
                 pass
@@ -471,7 +471,7 @@ class FretePage:
 
         DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
         try:
-            self.page.locator(primeiro_campo_fase5).wait_for(state="visible", timeout=5000)
+            self.page.locator(primeiro_campo_fase5).first.wait_for(state="visible", timeout=5000)
         except PlaywrightTimeoutError:
             diag_url = self.page.url
             diag_title = ""

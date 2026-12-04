@@ -32,7 +32,7 @@ def test_aguardar_transicao_fase5_sucesso_imediato(dummy_item):
     def locator_mock(selector):
         loc = MagicMock()
         if "dados_dtFimViagem" in selector or "Emitir contrato" in selector:
-            loc.is_visible.return_value = True
+            loc.first.is_visible.return_value = True
         elif ".swstatus-input-error" in selector:
             loc.count.return_value = 0
         else:
@@ -64,7 +64,7 @@ def test_aguardar_transicao_fase5_com_modal_sweetalert_confirmacao(dummy_item):
         if "dados_dtFimViagem" in selector or "Emitir contrato" in selector:
             # Torna visível na segunda verificação (após fechamento do modal)
             call_count["fase5"] += 1
-            loc.is_visible.return_value = (call_count["fase5"] >= 2)
+            loc.first.is_visible.return_value = (call_count["fase5"] >= 2)
         elif ".swstatus-input-error" in selector:
             loc.count.return_value = 0
         else:
@@ -95,7 +95,7 @@ def test_aguardar_transicao_fase5_com_aviso_peso_cubagem(dummy_item):
     def locator_mock(selector):
         loc = MagicMock()
         if "dados_dtFimViagem" in selector or "Emitir contrato" in selector:
-            loc.is_visible.return_value = fase5_visible["val"]
+            loc.first.is_visible.return_value = fase5_visible["val"]
         elif ".swstatus-input-error" in selector:
             loc.count.return_value = 0
         else:
@@ -185,8 +185,10 @@ def test_aguardar_transicao_fase5_timeout_com_diagnostico_estruturado(dummy_item
 
     mock_loc = MagicMock()
     mock_loc.is_visible.return_value = False
+    mock_loc.first.is_visible.return_value = False
     mock_loc.count.return_value = 0
     mock_loc.wait_for.side_effect = PlaywrightTimeoutError("Timeout simulado")
+    mock_loc.first.wait_for.side_effect = PlaywrightTimeoutError("Timeout simulado")
     mock_page.locator.return_value = mock_loc
 
     # Força timeout imediato fazendo o tempo avançar além dos 30s

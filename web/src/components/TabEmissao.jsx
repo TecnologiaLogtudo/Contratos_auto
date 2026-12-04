@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import StepperFases from './StepperFases'
 import TerminalLogs from './TerminalLogs'
 import { api } from '../services/api'
+import { formatUserFriendlyError } from '../utils/formatError'
 
 export default function TabEmissao({
   config,
@@ -544,7 +545,7 @@ function ItemsTable({ items, selectedItem, onSelect, activeItem, onOpenScreensho
             {selectedItem.error_message && (
               <div className="col-span-2 p-2.5 rounded-lg bg-bad/10 border border-bad/25">
                 <p className="text-[10px] font-bold uppercase text-bad mb-1">Motivo do erro</p>
-                <p className="text-[11px] text-ink">{selectedItem.error_message}</p>
+                <p className="text-[11px] text-ink">{formatUserFriendlyError(selectedItem.error_message)}</p>
               </div>
             )}
           </div>

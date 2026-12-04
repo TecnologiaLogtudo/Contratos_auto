@@ -18,8 +18,8 @@ REMETENTE_COLUMN_INDEX = 11
 # - ABC-1D23 / ABC1D23 / ABC 1D23 (Mercosul)
 # - MQTIE66 / MQT IE66 (XXXXXNN / XXX XXNN)
 PLACA_REGEX = re.compile(
-    # (Grupo 1: Formatos [A-Z]{3}[- ]?[A-Z0-9]{4})
-    r'((?:[A-Z]{3}[ -]?(?:\d{4}|\d[A-Z]\d{2}))' + 
+    # (Grupo 1: Formatos [A-Z]{3}[- ]?[A-Z0-9]{4}, incl. Mercosul com hífen após 4º char ex: POW4-F33)
+    r'((?:[A-Z]{3}[ -]?(?:\d{4}|\d[ -]?[A-Z]\d{2}))' + 
     # | (OU)
     r'|' + 
     # (Grupo 2: Formatos [A-Z]{3} ?[A-Z]{2}\d{2})

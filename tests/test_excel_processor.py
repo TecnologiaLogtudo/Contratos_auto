@@ -272,3 +272,14 @@ def test_sync_with_db():
     ]
     processor.sync_with_db(db_data)
     assert processor.items[0].status == ItemStatus.CONCLUIDO
+
+
+def test_processar_nome_placa_mercosul_com_hifen_apos_quarto_caractere():
+    """Garante extração de nome e placa quando a placa Mercosul vem como POW4-F33."""
+    from backend.app.engine.excel_processor import processar_nome_placa
+
+    nome, placa, data_pg, viagem_extra = processar_nome_placa("FABIO SOUSA SILVA | POW4-F33 | 25/12/2026")
+    assert nome == "FABIO SOUSA SILVA"
+    assert placa == "POW4F33"
+    assert data_pg == "25/12/2026"
+    assert viagem_extra == "Não"

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { api, session } from '../services/api'
+import { formatUserFriendlyError } from '../utils/formatError'
 
 export default function TabHistorico({
   jobs = [],
@@ -382,7 +383,7 @@ function JobDetailDrawer({ detail, onClose, onOpenScreenshot }) {
               {selectedItem.error_message && (
                 <div className="col-span-2 p-2.5 rounded-lg bg-bad/10 border border-bad/25">
                   <p className="text-[10px] font-bold uppercase text-bad mb-1">Motivo do erro</p>
-                  <p className="text-[11px] text-ink">{selectedItem.error_message}</p>
+                  <p className="text-[11px] text-ink">{formatUserFriendlyError(selectedItem.error_message)}</p>
                 </div>
               )}
             </div>
