@@ -134,6 +134,17 @@ class ContratoPage:
         self._salvar_e_validar_conclusao(item, delay_step)
         self.log(f"[F5] [Item {nro}] Contrato emitido e salvo com sucesso!", "SUCESSO")
 
+    def _clicar_pesquisa_com_auto_dismiss(self, btn_locator, nro: str) -> None:
+        """Clica em botão de pesquisa com fechamento defensivo de popups bloqueantes."""
+        try:
+            btn_locator.click(timeout=2500)
+        except Exception:
+            DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
+            try:
+                btn_locator.click(timeout=2500, force=True)
+            except Exception:
+                btn_locator.dispatch_event('click')
+
     def _configurar_perfil_apropriacao(self, item: ItemContrato, strategy: BaseStrategy, delay_step: float) -> None:
         nro = item.nro_cotacao
         termo = strategy.get_termo_busca_perfil(item.cidade)
@@ -141,7 +152,10 @@ class ContratoPage:
             DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
             self.page.locator('input[name="pesquisa_dados_perfisApropriacao_id"]').fill(termo)
             time.sleep(delay_step)
-            self.page.locator('i[name="botaoPesquisa_dados_perfisApropriacao_id"]').click()
+            self._clicar_pesquisa_com_auto_dismiss(
+                self.page.locator('i[name="botaoPesquisa_dados_perfisApropriacao_id"]'),
+                nro,
+            )
             time.sleep(max(delay_step, 0.5))
 
             sel = self.page.locator('select[name="dados_perfisApropriacao_id"]')
@@ -178,7 +192,10 @@ class ContratoPage:
             DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
             self.page.locator('input[name="pesquisa_dados_ncm"]').fill(termo)
             time.sleep(delay_step)
-            self.page.locator('i[name="botaoPesquisa_dados_ncm"]').click()
+            self._clicar_pesquisa_com_auto_dismiss(
+                self.page.locator('i[name="botaoPesquisa_dados_ncm"]'),
+                nro,
+            )
 
             ncm_sel = self.page.locator('select[name="dados_ncm"]')
             ncm_sel.wait_for(state="attached", timeout=8000)
@@ -225,14 +242,7 @@ class ContratoPage:
             time.sleep(delay_step)
 
             btn_pesquisa = self.page.locator('i[name="botaoPesquisa_dados_enderecoRemetenteContrato_id"]')
-            try:
-                btn_pesquisa.click(timeout=2500)
-            except Exception:
-                DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
-                try:
-                    btn_pesquisa.click(timeout=2500, force=True)
-                except Exception:
-                    btn_pesquisa.dispatch_event('click')
+            self._clicar_pesquisa_com_auto_dismiss(btn_pesquisa, nro)
 
             rem_sel = self.page.locator('select[name="dados_enderecoRemetenteContrato_id"]')
             rem_sel.wait_for(state="attached", timeout=8000)
@@ -277,14 +287,7 @@ class ContratoPage:
 
             # Clica no botão de pesquisa com auto-dismiss e retry se houver popup/overlay (ex: dialogo_distancia_km)
             btn_pesquisa = self.page.locator('i[name="botaoPesquisa_dados_enderecoDestinatarioContrato_id"]')
-            try:
-                btn_pesquisa.click(timeout=2500)
-            except Exception:
-                DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
-                try:
-                    btn_pesquisa.click(timeout=2500, force=True)
-                except Exception:
-                    btn_pesquisa.dispatch_event('click')
+            self._clicar_pesquisa_com_auto_dismiss(btn_pesquisa, nro)
 
             dest_sel = self.page.locator('select[name="dados_enderecoDestinatarioContrato_id"]')
             dest_sel.wait_for(state="attached", timeout=8000)

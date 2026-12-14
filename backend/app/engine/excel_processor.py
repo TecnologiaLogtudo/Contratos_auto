@@ -408,7 +408,7 @@ class ExcelProcessor:
 
             cidade, uf = processar_cidade_uf(cidade_uf_raw, r_idx)
             nome, placa, data_pagamento, viagem_extra = processar_nome_placa(nome_placa_raw, r_idx)
-            if viagem_extra == "Não" and remetente_raw and re.search(r'\bfrete\s+extra\b', remetente_raw, re.IGNORECASE):
+            if viagem_extra == "Não" and remetente_raw and re.search(r'\b(frete|viagem)\s+extra\b', remetente_raw, re.IGNORECASE):
                 viagem_extra = "Sim"
 
             item = ItemContrato(

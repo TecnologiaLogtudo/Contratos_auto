@@ -291,6 +291,7 @@ def test_excel_processor_marca_viagem_extra_quando_remetente_contem_frete_extra(
     ws = wb.active
     ws.append(["Cotação", "Categoria Veículo", "Cidade/UF", "Observação Interna", "Remetente", "Validade", "Frete a pagar"])
     ws.append(["231145002", "TRUCK - CPX 1", "Vitória/ES", "DONIZETE APARECIDO | IMM1450 | 20/12/2026", "7027 - TAM VITORIA - FRETE EXTRA", "23/11/2026", "500.0"])
+    ws.append(["241145002", "TRUCK - CPX 1", "Vitória/ES", "DONIZETE APARECIDO | IMM1450 | 20/12/2026", "TAM VITORIA - VIAGEM EXTRA", "24/11/2026", "500.0"])
     ws.append(["271114501", "TRUCK - CPX 1", "Vitória/ES", "DONIZETE APARECIDO | IMM1450 | 20/12/2026", "02.012.862/0037-70 - TAM LINHAS AEREAS - VITORIA", "27/11/2026", "500.0"])
 
     xlsx_path = tmp_path / "frete_extra.xlsx"
@@ -299,8 +300,10 @@ def test_excel_processor_marca_viagem_extra_quando_remetente_contem_frete_extra(
     proc = ExcelProcessor(str(xlsx_path))
     items = proc.load_and_parse()
 
-    assert len(items) == 2
+    assert len(items) == 3
     assert proc.items[0].nro_cotacao == "231145002"
     assert proc.items[0].viagem_extra == "Sim"
-    assert proc.items[1].nro_cotacao == "271114501"
-    assert proc.items[1].viagem_extra == "Não"
+    assert proc.items[1].nro_cotacao == "241145002"
+    assert proc.items[1].viagem_extra == "Sim"
+    assert proc.items[2].nro_cotacao == "271114501"
+    assert proc.items[2].viagem_extra == "Não"

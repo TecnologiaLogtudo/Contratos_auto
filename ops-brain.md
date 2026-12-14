@@ -176,3 +176,12 @@ Memória compartilhada para coordenação de trabalho entre agentes e projetos. 
   3. `tests/test_excel_processor.py` e `tests/test_contrato_page_antt.py`: adicionados 3 testes unitários cobrindo `FRETE EXTRA` no remetente, preservação de remetentes comuns, seleção da opção correspondente e aviso quando não há opções.
 - Validação: 122 testes aprovados no pytest (100% verde) em 7.49s via `.venv\Scripts\python.exe -m pytest -q`.
 - Riscos e pendências: alterações ainda locais (pendente commit/push e deploy na VPS após aprovação).
+
+## 2026-12-14 — Resiliência contra popups assíncronos na Fase 5 e cobertura de VIAGEM EXTRA no Remetente
+- Objetivo: corrigir falha do lote `141226-00013` (`cotação 231145002`), onde o modal `dialogo_distancia_km` abriu entre o `fill` e o `click` de NCM causando timeout de 45s, e cobrir `VIAGEM EXTRA` na coluna `Remetente`.
+- Mudanças realizadas:
+  1. `backend/app/engine/pages/contrato_page.py`: extraído helper `_clicar_pesquisa_com_auto_dismiss` (timeout 2500ms -> `DialogGuard.dismiss_all_popups` -> `force=True` -> `dispatch_event('click')`) e aplicado em `_configurar_perfil_apropriacao`, `_configurar_ncm`, `_configurar_remetente_viagem_extra` e `_configurar_destinatario_contrato`.
+  2. `backend/app/engine/excel_processor.py`: ampliada a regex em `remetente_raw` para `\b(frete|viagem)\s+extra\b` (case-insensitive).
+  3. `tests/test_contrato_page_antt.py` e `tests/test_excel_processor.py`: adicionado `test_configurar_ncm_com_popup_interceptor` e cobertura para `TAM VITORIA - VIAGEM EXTRA`.
+- Validação: 123 testes aprovados no pytest (100% verde) em 7.52s via `.venv\Scripts\python.exe -m pytest -q`.
+- Riscos e pendências: alterações ainda locais (pendente commit/push e deploy na VPS após aprovação).

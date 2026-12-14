@@ -144,3 +144,37 @@ def test_configurar_remetente_viagem_extra_registra_aviso_quando_sem_opcoes():
     mock_rem_sel.select_option.assert_not_called()
     assert any(lvl == "AVISO" and "Nenhuma opção de Remetente encontrada" in msg for lvl, msg in logs)
 
+
+def test_configurar_ncm_com_popup_interceptor():
+    mock_page = MagicMock()
+    mock_input = MagicMock()
+    mock_btn = MagicMock()
+    mock_btn.click.side_effect = [Exception("intercepted by dialogo_distancia_km"), None]
+    mock_ncm_sel = MagicMock()
+
+    def locator_side_effect(sel):
+        if "pesquisa_dados_ncm" in sel:
+            return mock_input
+        if "botaoPesquisa_dados_ncm" in sel:
+            return mock_btn
+        if "dados_ncm" in sel:
+            return mock_ncm_sel
+        return MagicMock()
+
+    mock_page.locator.side_effect = locator_side_effect
+
+    from backend.app.domain.models import ItemContrato
+    item = MagicMock(spec=ItemContrato)
+    item.nro_cotacao = "231145002"
+
+    strategy = MagicMock()
+    strategy.get_ncm_pesquisa.return_value = "vinho"
+    strategy.get_ncm_valor.return_value = "2204."
+
+    page_obj = ContratoPage(mock_page)
+    page_obj._configurar_ncm(item, strategy, delay_step=0.0)
+
+    mock_input.fill.assert_called_once_with("vinho")
+    assert mock_btn.click.call_count == 2
+    mock_ncm_sel.select_option.assert_called_once_with(value="2204.")
+
