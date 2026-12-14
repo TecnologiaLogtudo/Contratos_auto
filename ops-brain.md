@@ -164,3 +164,15 @@ Memória compartilhada para coordenação de trabalho entre agentes e projetos. 
   3. `tests/test_transicao_fase4_5.py`: adicionados testes `test_dialog_guard_nao_clica_link_sem_escopo_de_modal` e `test_dialog_guard_clica_botao_suspender_em_modal`.
 - Validação: 118 testes aprovados no pytest (100% verde) em 7.04s.
 - Riscos e pendências: alterações ainda locais (pendente commit/push e deploy na VPS após aprovação).
+
+## 2026-12-14 — Detecção de FRETE EXTRA no Remetente e seleção resiliente na Fase 5
+- Objetivo: corrigir falha em produção no lote `141226-00010` (`doni.xls`, cotações `231145002`, `241145002`, `261145002`, `271145002`), onde o campo `Remetente *` da Fase 5 (`Contrato de frete`) ficava vazio em vermelho e causava timeout ao salvar.
+- Causa-raiz:
+  1. `ExcelProcessor.load_and_parse()` / `processar_nome_placa()` só marcava `viagem_extra = "Sim"` quando `"viagem extra"` aparecia na coluna de Observação Interna/Nome-Placa. Nos itens `7027 - TAM VITORIA - FRETE EXTRA`, o marcador estava na coluna `Remetente` (`FRETE EXTRA`), mantendo `viagem_extra = "Não"` e fazendo o `ContratoPage` pular a Etapa 8.
+  2. `_configurar_remetente_viagem_extra()` apenas preenchia a busca e clicava na lupa, sem aguardar opções nem selecionar no `<select>`, além de silenciar exceções.
+- Mudanças realizadas:
+  1. `backend/app/engine/excel_processor.py`: caso `viagem_extra == "Não"` após `processar_nome_placa()`, verifica `\bfrete\s+extra\b` (case-insensitive) em `remetente_raw` para definir `viagem_extra = "Sim"`, preservando integralmente o fluxo dos demais remetentes.
+  2. `backend/app/engine/pages/contrato_page.py`: atualizado `_configurar_remetente_viagem_extra()` com `DialogGuard.dismiss_all_popups()`, fallback de clique (`force=True` / `dispatch_event`), espera pelas opções do `<select name="dados_enderecoRemetenteContrato_id">`, `select_option()` priorizando correspondência com `item.remetente`, e log de aviso em caso de falha.
+  3. `tests/test_excel_processor.py` e `tests/test_contrato_page_antt.py`: adicionados 3 testes unitários cobrindo `FRETE EXTRA` no remetente, preservação de remetentes comuns, seleção da opção correspondente e aviso quando não há opções.
+- Validação: 122 testes aprovados no pytest (100% verde) em 7.49s via `.venv\Scripts\python.exe -m pytest -q`.
+- Riscos e pendências: alterações ainda locais (pendente commit/push e deploy na VPS após aprovação).

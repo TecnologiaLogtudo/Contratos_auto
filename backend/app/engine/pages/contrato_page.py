@@ -217,14 +217,56 @@ class ContratoPage:
             raise FormFillError(f"Erro ao selecionar Regra de Carreto: {e}", field_name="dados_regrasCarreto_id", step="Fase 5")
 
     def _configurar_remetente_viagem_extra(self, item: ItemContrato, delay_step: float) -> None:
+        nro = item.nro_cotacao
         rem_busca = item.remetente.split(" - ")[0].strip() if " - " in item.remetente else item.remetente
         try:
+            DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
             self.page.locator('input[name="pesquisa_dados_enderecoRemetenteContrato_id"]').fill(rem_busca)
             time.sleep(delay_step)
-            self.page.locator('i[name="botaoPesquisa_dados_enderecoRemetenteContrato_id"]').click()
+
+            btn_pesquisa = self.page.locator('i[name="botaoPesquisa_dados_enderecoRemetenteContrato_id"]')
+            try:
+                btn_pesquisa.click(timeout=2500)
+            except Exception:
+                DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
+                try:
+                    btn_pesquisa.click(timeout=2500, force=True)
+                except Exception:
+                    btn_pesquisa.dispatch_event('click')
+
+            rem_sel = self.page.locator('select[name="dados_enderecoRemetenteContrato_id"]')
+            rem_sel.wait_for(state="attached", timeout=8000)
+
+            deadline = time.time() + 8.0
+            valid_opts = []
+            while time.time() < deadline:
+                DialogGuard.dismiss_all_popups(self.page, self.log, f"Item {nro}")
+                options = rem_sel.locator("option").all()
+                texts = [opt.inner_text().strip() for opt in options]
+                if not options or any("carregando" in t.lower() for t in texts):
+                    time.sleep(0.25)
+                    continue
+                valid_opts = [opt for opt in options if (opt.get_attribute("value") or "").strip()]
+                if valid_opts or any("nenhum registro" in t.lower() for t in texts):
+                    break
+                time.sleep(0.25)
+
+            if not valid_opts:
+                self.log(f"[F5] [Item {nro}] Aviso: Nenhuma opção de Remetente encontrada para '{rem_busca}'.", "AVISO")
+                return
+
+            rem_norm = item.remetente.strip().lower()
+            chosen = next(
+                (opt for opt in valid_opts if rem_norm and rem_norm in opt.inner_text().strip().lower()),
+                valid_opts[0],
+            )
+            val = chosen.get_attribute("value")
+            if val:
+                rem_sel.select_option(value=val)
+                self.log(f"[F5] [Item {nro}] Remetente do contrato selecionado: '{chosen.inner_text().strip()}'.", "DEBUG")
             time.sleep(delay_step)
-        except Exception:
-            pass
+        except Exception as e:
+            self.log(f"[F5] [Item {nro}] Aviso ao vincular Remetente do Contrato ('{rem_busca}'): {e}", "AVISO")
 
     def _configurar_destinatario_contrato(self, item: ItemContrato, delay_step: float) -> None:
         nro = item.nro_cotacao

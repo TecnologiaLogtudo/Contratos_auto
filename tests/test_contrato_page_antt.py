@@ -73,3 +73,74 @@ def test_configurar_destinatario_contrato_com_popup_interceptor():
     assert mock_btn.click.call_count == 2
     mock_dest_sel.select_option.assert_called_once()
 
+
+def test_configurar_remetente_viagem_extra_seleciona_opcao_correspondente():
+    mock_page = MagicMock()
+    mock_input = MagicMock()
+    mock_btn = MagicMock()
+    mock_rem_sel = MagicMock()
+
+    opt_other = MagicMock()
+    opt_other.get_attribute.return_value = "111"
+    opt_other.inner_text.return_value = "7027 - OUTRO ENDERECO"
+
+    opt_match = MagicMock()
+    opt_match.get_attribute.return_value = "222"
+    opt_match.inner_text.return_value = "7027 - TAM VITORIA - FRETE EXTRA - FERNANDO FERRARI"
+
+    mock_rem_sel.locator.return_value.all.return_value = [opt_other, opt_match]
+
+    def locator_side_effect(sel):
+        if "pesquisa_dados_enderecoRemetenteContrato_id" in sel:
+            return mock_input
+        if "botaoPesquisa_dados_enderecoRemetenteContrato_id" in sel:
+            return mock_btn
+        if "dados_enderecoRemetenteContrato_id" in sel:
+            return mock_rem_sel
+        return MagicMock()
+
+    mock_page.locator.side_effect = locator_side_effect
+
+    from backend.app.domain.models import ItemContrato
+    item = MagicMock(spec=ItemContrato)
+    item.nro_cotacao = "231145002"
+    item.remetente = "7027 - TAM VITORIA - FRETE EXTRA"
+
+    logs = []
+    page_obj = ContratoPage(mock_page, log_callback=lambda msg, lvl="INFO": logs.append((lvl, msg)))
+    page_obj._configurar_remetente_viagem_extra(item, delay_step=0.0)
+
+    mock_input.fill.assert_called_once_with("7027")
+    mock_btn.click.assert_called_once_with(timeout=2500)
+    mock_rem_sel.select_option.assert_called_once_with(value="222")
+    assert any(lvl == "DEBUG" and "Remetente do contrato selecionado" in msg for lvl, msg in logs)
+
+
+def test_configurar_remetente_viagem_extra_registra_aviso_quando_sem_opcoes():
+    mock_page = MagicMock()
+    mock_rem_sel = MagicMock()
+
+    opt_empty = MagicMock()
+    opt_empty.get_attribute.return_value = ""
+    opt_empty.inner_text.return_value = "Nenhum registro encontrado!"
+    mock_rem_sel.locator.return_value.all.return_value = [opt_empty]
+
+    def locator_side_effect(sel):
+        if "dados_enderecoRemetenteContrato_id" in sel:
+            return mock_rem_sel
+        return MagicMock()
+
+    mock_page.locator.side_effect = locator_side_effect
+
+    from backend.app.domain.models import ItemContrato
+    item = MagicMock(spec=ItemContrato)
+    item.nro_cotacao = "231145002"
+    item.remetente = "7027 - TAM VITORIA - FRETE EXTRA"
+
+    logs = []
+    page_obj = ContratoPage(mock_page, log_callback=lambda msg, lvl="INFO": logs.append((lvl, msg)))
+    page_obj._configurar_remetente_viagem_extra(item, delay_step=0.0)
+
+    mock_rem_sel.select_option.assert_not_called()
+    assert any(lvl == "AVISO" and "Nenhuma opção de Remetente encontrada" in msg for lvl, msg in logs)
+
