@@ -7,16 +7,26 @@ import json
 import os
 import shutil
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from bsoft_auth import BSoftAuthConfig, BSoftAuthError, BSoftAuthenticator
+
 from ..domain.models import ItemStatus
 from ..engine.excel_processor import ExcelProcessor
 from ..engine.selectors import SELECTORS
 from ..infrastructure.artifacts import artifact_manager
+from ..infrastructure.bsoft_mfa import (
+    delete_user_mfa,
+    extract_mfa_from_qr_or_uri,
+    get_session_store,
+    resolve_mfa_secret,
+    save_user_mfa,
+)
 from ..infrastructure.broadcaster import broadcaster
 from ..infrastructure.database import BASE_STORAGE_DIR
 from ..infrastructure.repository import job_repository
@@ -459,3 +469,131 @@ async def sse_job_stream(job_id: str, request: Request):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+# =============================================================================
+# AUTENTICAÇÃO BSOFT 2FA (ONBOARDING QR CODE + DESAFIO OTP EM 2 ETAPAS)
+# =============================================================================
+
+@router.get("/bsoft/auth/status")
+def bsoft_auth_status(username: str) -> Dict[str, Any]:
+    clean_user = username.strip()
+    if not clean_user:
+        raise HTTPException(status_code=400, detail="Informe o usuário BSoft.")
+    has_mfa = resolve_mfa_secret(clean_user) is not None
+    has_session = get_session_store().load(clean_user) is not None
+    return {
+        "username": clean_user,
+        "has_mfa_secret": has_mfa,
+        "has_saved_session": has_session,
+    }
+
+
+@router.post("/bsoft/mfa/qrcode")
+def upload_bsoft_mfa_qrcode(
+    username: str = Form(...),
+    file: Optional[UploadFile] = File(None),
+    otpauth_uri: Optional[str] = Form(None),
+    mfa_secret: Optional[str] = Form(None),
+) -> Dict[str, Any]:
+    clean_user = username.strip()
+    if not clean_user:
+        raise HTTPException(status_code=400, detail="Informe o usuário BSoft.")
+
+    tmp_path: Optional[Path] = None
+    try:
+        if file is not None and file.filename:
+            suffix = Path(file.filename).suffix or ".png"
+            tmp_path = UPLOADS_DIR / f"mfa_qr_{uuid.uuid4().hex}{suffix}"
+            with tmp_path.open("wb") as out:
+                shutil.copyfileobj(file.file, out)
+
+        params = extract_mfa_from_qr_or_uri(
+            image_path=tmp_path,
+            otpauth_uri=otpauth_uri,
+            raw_secret=mfa_secret,
+        )
+        save_user_mfa(
+            clean_user,
+            params.secret,
+            issuer=params.issuer,
+            account=params.account,
+        )
+        return {
+            "ok": True,
+            "username": clean_user,
+            "issuer": params.issuer,
+            "account": params.account,
+            "has_mfa_secret": True,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+
+
+@router.delete("/bsoft/mfa/{username}")
+def remove_bsoft_mfa(username: str, clear_session: bool = False) -> Dict[str, Any]:
+    clean_user = username.strip()
+    if not clean_user:
+        raise HTTPException(status_code=400, detail="Informe o usuário BSoft.")
+    removed = delete_user_mfa(clean_user)
+    if clear_session:
+        get_session_store().delete(clean_user)
+    return {"ok": True, "removed": removed, "cleared_session": clear_session}
+
+
+@router.post("/bsoft/auth/iniciar")
+def iniciar_bsoft_login(payload: Dict[str, Any]) -> Dict[str, Any]:
+    username = str(payload.get("username") or "").strip()
+    password = str(payload.get("password") or "")
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="Informe usuário e senha do BSoft.")
+
+    mfa_secret = resolve_mfa_secret(username, payload.get("mfa_secret"))
+    headless = os.getenv("PLAYWRIGHT_HEADLESS", "true").strip().lower() == "true"
+
+    cfg = BSoftAuthConfig(
+        usuario=username,
+        senha=password,
+        mfa_secret=mfa_secret,
+        headless=headless,
+        trust_device=True,
+    )
+    auth = BSoftAuthenticator(cfg, session_store=get_session_store())
+    try:
+        challenge = auth.iniciar_login()
+    except BSoftAuthError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Falha ao iniciar autenticação BSoft: {exc}")
+
+    return {
+        "status": challenge.status,
+        "challenge_id": challenge.challenge_id,
+        "expires_at": challenge.expires_at,
+    }
+
+
+@router.post("/bsoft/auth/confirmar-otp")
+def confirmar_bsoft_otp(payload: Dict[str, Any]) -> Dict[str, Any]:
+    challenge_id = str(payload.get("challenge_id") or "").strip()
+    codigo = str(payload.get("codigo") or "").strip()
+    if not challenge_id or not codigo:
+        raise HTTPException(status_code=400, detail="Informe challenge_id e o código OTP de 6 dígitos.")
+    try:
+        BSoftAuthenticator.confirmar_otp(challenge_id, codigo)
+    except BSoftAuthError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+    return {"status": "authenticated"}
+
+
+@router.post("/bsoft/auth/cancelar")
+def cancelar_bsoft_login(payload: Dict[str, Any]) -> Dict[str, Any]:
+    challenge_id = str(payload.get("challenge_id") or "").strip()
+    if challenge_id:
+        BSoftAuthenticator.cancelar_login(challenge_id)
+    return {"ok": True}

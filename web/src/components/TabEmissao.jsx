@@ -30,12 +30,51 @@ export default function TabEmissao({
   const [savingCreds, setSavingCreds] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
   const [credsEditing, setCredsEditing] = useState(false)
+  const [authStatus, setAuthStatus] = useState(null)
+  const [otpOnDemand, setOtpOnDemand] = useState(() => {
+    try {
+      return localStorage.getItem('logtudo_contratos_otp_ondemand') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [mfaModalOpen, setMfaModalOpen] = useState(false)
+  const [mfaQrFile, setMfaQrFile] = useState(null)
+  const [mfaSecretInput, setMfaSecretInput] = useState('')
+  const [mfaSaving, setMfaSaving] = useState(false)
+  const [mfaError, setMfaError] = useState('')
+  const [otpChallenge, setOtpChallenge] = useState(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSubmitting, setOtpSubmitting] = useState(false)
+  const [otpError, setOtpError] = useState('')
+  const [startingAuth, setStartingAuth] = useState(false)
   const fileInputRef = useRef(null)
 
   const credsSaved = !!config?.login
 
+  const refreshAuthStatus = async (user) => {
+    const clean = (user || '').trim()
+    if (!clean) {
+      setAuthStatus(null)
+      return null
+    }
+    try {
+      const st = await api.getBsoftAuthStatus(clean)
+      setAuthStatus(st)
+      return st
+    } catch {
+      setAuthStatus(null)
+      return null
+    }
+  }
+
   useEffect(() => {
-    if (config?.login) setLoginInput(config.login)
+    if (config?.login) {
+      setLoginInput(config.login)
+      refreshAuthStatus(config.login)
+    } else {
+      setAuthStatus(null)
+    }
   }, [config?.login])
 
   const handleFile = async (file) => {
@@ -72,11 +111,135 @@ export default function TabEmissao({
     }
   }
 
-  const handleStart = () => {
+  const startJobNow = () => {
     onStartJob(currentJob.id, {
       usuario: loginInput || config?.login,
       senha: senhaInput || config?.senha,
     })
+  }
+
+  const handleStart = async () => {
+    const user = (loginInput || config?.login || '').trim()
+    const pass = senhaInput || config?.senha || ''
+    if (!user || !pass) {
+      startJobNow()
+      return
+    }
+
+    const latestStatus = await refreshAuthStatus(user)
+    if (latestStatus?.has_mfa_secret || latestStatus?.has_saved_session) {
+      startJobNow()
+      return
+    }
+
+    setStartingAuth(true)
+    setOtpError('')
+    try {
+      const challenge = await api.iniciarBsoftLogin(user, pass)
+      if (challenge?.status === 'authenticated') {
+        await refreshAuthStatus(user)
+        startJobNow()
+        return
+      }
+      if (challenge?.status === 'needs_otp') {
+        setOtpCode('')
+        setOtpChallenge(challenge)
+        return
+      }
+      startJobNow()
+    } catch (err) {
+      setOtpError(err.message || 'Falha ao iniciar autenticação 2FA no BSoft.')
+      setOtpChallenge({ challenge_id: '', status: 'error', error: err.message })
+    } finally {
+      setStartingAuth(false)
+    }
+  }
+
+  const handleSaveMfa = async (e) => {
+    e.preventDefault()
+    const user = (loginInput || config?.login || '').trim()
+    if (!user) {
+      setMfaError('Salve ou informe o usuário BSoft antes de cadastrar o 2FA.')
+      return
+    }
+    if (!mfaQrFile && !mfaSecretInput.trim()) {
+      setMfaError('Envie a imagem do QR Code ou informe a chave/URI otpauth://.')
+      return
+    }
+    setMfaSaving(true)
+    setMfaError('')
+    try {
+      const trimmed = mfaSecretInput.trim()
+      await api.uploadBsoftMfaQr(user, {
+        file: mfaQrFile,
+        otpauthUri: trimmed.toLowerCase().startsWith('otpauth://') ? trimmed : '',
+        mfaSecret: !trimmed.toLowerCase().startsWith('otpauth://') ? trimmed : '',
+      })
+      await refreshAuthStatus(user)
+      setMfaModalOpen(false)
+      setMfaQrFile(null)
+      setMfaSecretInput('')
+    } catch (err) {
+      setMfaError(err.message || 'Não foi possível ler o QR Code MFA.')
+    } finally {
+      setMfaSaving(false)
+    }
+  }
+
+  const handleRemoveMfa = async () => {
+    const user = (loginInput || config?.login || '').trim()
+    if (!user) return
+    setMfaSaving(true)
+    try {
+      await api.deleteBsoftMfa(user, false)
+      await refreshAuthStatus(user)
+    } finally {
+      setMfaSaving(false)
+    }
+  }
+
+  const handleChooseOtpOnDemand = () => {
+    setOtpOnDemand(true)
+    try {
+      localStorage.setItem('logtudo_contratos_otp_ondemand', 'true')
+    } catch {}
+    setMfaModalOpen(false)
+  }
+
+  const handleConfirmOtp = async (e) => {
+    e.preventDefault()
+    if (!otpChallenge?.challenge_id) return
+    const cleanCode = otpCode.replace(/\D/g, '')
+    if (cleanCode.length !== 6) {
+      setOtpError('Digite os 6 dígitos do código autenticador.')
+      return
+    }
+    setOtpSubmitting(true)
+    setOtpError('')
+    try {
+      await api.confirmarBsoftOtp(otpChallenge.challenge_id, cleanCode)
+      const user = (loginInput || config?.login || '').trim()
+      await refreshAuthStatus(user)
+      setOtpChallenge(null)
+      setOtpCode('')
+      startJobNow()
+    } catch (err) {
+      setOtpError(err.message || 'Código OTP inválido ou expirado.')
+    } finally {
+      setOtpSubmitting(false)
+    }
+  }
+
+  const handleCancelOtp = async () => {
+    const cid = otpChallenge?.challenge_id
+    setOtpChallenge(null)
+    setOtpCode('')
+    setOtpError('')
+    if (cid) {
+      try {
+        await api.cancelarBsoftLogin(cid)
+      } catch {}
+    }
   }
 
   const done = currentJob?.success_count || 0
@@ -121,13 +284,103 @@ export default function TabEmissao({
           </div>
 
           {credsSaved && !credsEditing ? (
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-raised border border-edge">
-              <span className="w-2.5 h-2.5 rounded-full bg-ok shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-ink-muted">Conectado como</p>
-                <p className="font-mono text-sm font-semibold text-ink truncate">
-                  {config.login}
-                </p>
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-raised border border-edge">
+                <span className="w-2.5 h-2.5 rounded-full bg-ok shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-ink-muted">Conectado como</p>
+                  <p className="font-mono text-sm font-semibold text-ink truncate">
+                    {config.login}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`rounded-lg border p-3.5 space-y-2.5 ${
+                  authStatus?.has_mfa_secret || authStatus?.has_saved_session
+                    ? 'border-ok/30 bg-ok/5'
+                    : otpOnDemand
+                    ? 'border-accent/35 bg-accent-soft'
+                    : 'border-warn/50 bg-warn/10'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-ink leading-snug">
+                      {authStatus?.has_mfa_secret
+                        ? 'Autenticação em 2 Fatores (2FA) Ativa'
+                        : authStatus?.has_saved_session
+                        ? 'Dispositivo Autorizado no BSoft (15 dias)'
+                        : otpOnDemand
+                        ? '2FA: Código OTP será solicitado ao iniciar'
+                        : 'Configure a Autenticação em 2 Fatores (2FA) para acessar o BSoft'}
+                    </p>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      {authStatus?.has_mfa_secret
+                        ? 'QR Code cadastrado. O login e o código de 6 dígitos serão preenchidos automaticamente.'
+                        : authStatus?.has_saved_session
+                        ? 'Sua sessão está autorizada. Você pode iniciar a automação normalmente.'
+                        : otpOnDemand
+                        ? 'Ao iniciar a automação, exibiremos um campo para você digitar o código de 6 dígitos do seu autenticador.'
+                        : 'O BSoft exige verificação em 2 etapas. Cadastre o print do QR Code para login automático ou escolha informar o código na hora.'}
+                    </p>
+                  </div>
+                  <span
+                    className={`pill shrink-0 ${
+                      authStatus?.has_mfa_secret
+                        ? 'pill-success'
+                        : authStatus?.has_saved_session || otpOnDemand
+                        ? 'pill-primary'
+                        : 'pill-warn'
+                    }`}
+                  >
+                    {authStatus?.has_mfa_secret
+                      ? '2FA Automático'
+                      : authStatus?.has_saved_session
+                      ? 'Sessão 15d'
+                      : otpOnDemand
+                      ? 'OTP na hora'
+                      : 'Pendente'}
+                  </span>
+                </div>
+
+                {!hasActiveJob && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMfaError('')
+                        setMfaModalOpen(true)
+                      }}
+                      className="btn btn-primary text-xs py-1.5 px-3"
+                    >
+                      {authStatus?.has_mfa_secret ? 'Atualizar QR Code 2FA' : 'Configurar 2FA (QR Code)'}
+                    </button>
+                    {!authStatus?.has_mfa_secret && !authStatus?.has_saved_session && !otpOnDemand && (
+                      <button
+                        type="button"
+                        onClick={handleChooseOtpOnDemand}
+                        className="btn btn-secondary text-xs py-1.5 px-3"
+                      >
+                        Informar código durante a automação
+                      </button>
+                    )}
+                    {otpOnDemand && !authStatus?.has_mfa_secret && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpOnDemand(false)
+                          try {
+                            localStorage.removeItem('logtudo_contratos_otp_ondemand')
+                          } catch {}
+                        }}
+                        className="text-xs text-ink-muted hover:text-ink underline cursor-pointer"
+                      >
+                        Voltar para opção QR Code
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -210,8 +463,8 @@ export default function TabEmissao({
               )}
 
               {!hasActiveJob && !jobFinished && (
-                <button onClick={handleStart} className="btn btn-primary w-full" disabled={uploading}>
-                  Iniciar execução
+                <button onClick={handleStart} className="btn btn-primary w-full" disabled={uploading || startingAuth}>
+                  {startingAuth ? 'Iniciando 2FA…' : 'Iniciar execução'}
                 </button>
               )}
 
@@ -365,6 +618,202 @@ export default function TabEmissao({
             libera o botão <b className="text-ink">Iniciar execução</b>. O progresso e o console
             aparecerão aqui durante o processamento.
           </p>
+        </div>
+      )}
+
+      {mfaModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+          onClick={() => !mfaSaving && setMfaModalOpen(false)}
+        >
+          <div
+            className="card-panel w-full max-w-lg p-6 space-y-4 shadow-2xl border border-edge"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-base font-bold text-ink">Configurar 2FA BSoft (Print do QR Code)</h4>
+                <p className="text-xs text-ink-muted mt-1">
+                  Para o sistema fazer login automático no BSoft sem pedir código toda vez, você precisa enviar um <b>print do QR Code</b> de 2FA.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMfaModalOpen(false)}
+                className="text-sm text-ink-muted hover:text-ink cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-edge bg-raised p-3.5 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                Passo a passo rápido
+              </p>
+              <ol className="list-decimal list-inside space-y-1.5 text-xs text-ink leading-relaxed">
+                <li>
+                  Acesse o <b>BSoft</b> (<code>logtudo.e-login.net</code>) e abra a tela de ativação do <b>Duplo Fator (QR Code)</b>.
+                </li>
+                <li>
+                  Tire um <b>print (captura de tela)</b> do QR Code exibido (no Windows, pressione <b>Win + Shift + S</b>, recorte o QR Code e salve a imagem).
+                </li>
+                <li>
+                  Selecione a imagem salva no campo abaixo e clique em <b>Salvar QR Code 2FA</b>.
+                </li>
+                <li>
+                  Pronto! Nos próximos envios o código de 6 dígitos será gerado automaticamente.
+                </li>
+              </ol>
+            </div>
+
+            <form onSubmit={handleSaveMfa} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  1. Envie o print do QR Code (.png / .jpg)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setMfaQrFile(e.target.files?.[0] || null)}
+                  className="input-field text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  2. Ou cole a URI otpauth:// / chave secreta (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={mfaSecretInput}
+                  onChange={(e) => setMfaSecretInput(e.target.value)}
+                  placeholder="otpauth://totp/... ou JBSWY3DPEHPK3PXP"
+                  className="input-field font-mono text-xs"
+                />
+              </div>
+
+              {mfaError && (
+                <p className="text-xs text-bad bg-bad/10 border border-bad/30 rounded-lg px-3 py-2">
+                  {mfaError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-edge">
+                <div className="flex items-center gap-2">
+                  {authStatus?.has_mfa_secret ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveMfa}
+                      disabled={mfaSaving}
+                      className="btn btn-secondary text-xs text-bad"
+                    >
+                      Remover MFA
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleChooseOtpOnDemand}
+                      disabled={mfaSaving}
+                      className="btn btn-secondary text-xs"
+                    >
+                      Prefiro informar o código na hora
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMfaModalOpen(false)}
+                    disabled={mfaSaving}
+                    className="btn btn-secondary text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={mfaSaving}
+                    className="btn btn-primary text-xs"
+                  >
+                    {mfaSaving ? 'Salvando…' : 'Salvar QR Code 2FA'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {otpChallenge && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
+          <div className="card-panel w-full max-w-sm p-6 space-y-4 shadow-2xl border border-edge">
+            <div>
+              <h4 className="text-sm font-bold text-ink">Verificação em 2 Etapas (BSoft)</h4>
+              <p className="text-xs text-ink-muted mt-1">
+                {otpChallenge.status === 'error'
+                  ? 'Não foi possível iniciar o desafio 2FA.'
+                  : 'Informe o código de 6 dígitos exibido no seu aplicativo autenticador.'}
+              </p>
+            </div>
+
+            {otpChallenge.status === 'needs_otp' ? (
+              <form onSubmit={handleConfirmOtp} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                    Código OTP (6 dígitos)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    className="input-field font-mono text-center text-lg tracking-[0.35em]"
+                  />
+                </div>
+
+                {otpError && (
+                  <p className="text-xs text-bad bg-bad/10 border border-bad/30 rounded-lg px-3 py-2">
+                    {otpError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCancelOtp}
+                    disabled={otpSubmitting}
+                    className="btn btn-secondary text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={otpSubmitting || otpCode.length !== 6}
+                    className="btn btn-primary text-xs"
+                  >
+                    {otpSubmitting ? 'Validando…' : 'Confirmar e Iniciar'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-bad bg-bad/10 border border-bad/30 rounded-lg px-3 py-2">
+                  {otpError || otpChallenge.error}
+                </p>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleCancelOtp}
+                    className="btn btn-secondary text-xs"
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

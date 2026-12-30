@@ -155,6 +155,17 @@ class Database:
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_job_artifacts_job_id ON job_artifacts(job_id);")
 
+            # 5. Tabela de segredos MFA BSoft (criptografados com SecretCipher)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS bsoft_user_mfa (
+                    username TEXT PRIMARY KEY,
+                    encrypted_mfa_secret TEXT NOT NULL,
+                    issuer TEXT,
+                    account TEXT,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+
         conn.close()
 
     def close(self) -> None:

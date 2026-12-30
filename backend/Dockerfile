@@ -2,11 +2,19 @@ FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
+ARG GITHUB_TOKEN=""
 
 WORKDIR /build
 
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git && \
+    rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt ./requirements.txt
-RUN pip install --upgrade pip && \
+RUN if [ -n "$GITHUB_TOKEN" ]; then \
+        git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"; \
+    fi && \
+    pip install --upgrade pip && \
     pip wheel --wheel-dir /wheels -r requirements.txt
 
 FROM python:3.12-slim AS runtime
@@ -15,7 +23,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PLAYWRIGHT_HEADLESS=true \
-    PLAYWRIGHT_BROWSER_CHANNEL=chrome
+    PLAYWRIGHT_BROWSER_CHANNEL=chrome \
+    BSOFT_SESSIONS_DIR=/app/storage/bsoft_sessions
 
 WORKDIR /app
 
@@ -31,7 +40,7 @@ COPY backend /app/backend
 COPY Conectividade /app/Conectividade
 
 RUN useradd -m -u 1001 appuser && \
-    mkdir -p /app/backend/app/data && \
+    mkdir -p /app/backend/app/data /app/storage/bsoft_sessions && \
     chown -R appuser:appuser /app
 
 # USER appuser

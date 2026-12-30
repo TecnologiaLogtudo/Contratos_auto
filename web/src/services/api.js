@@ -73,6 +73,43 @@ async function request(endpoint, options = {}) {
 
 export const api = {
   API_BASE,
+  getBsoftAuthStatus: (username) =>
+    request(`/api/v2/bsoft/auth/status?username=${encodeURIComponent(username)}`),
+  uploadBsoftMfaQr: (username, { file = null, otpauthUri = '', mfaSecret = '' } = {}) => {
+    const form = new FormData()
+    form.append('username', username)
+    if (file) form.append('file', file)
+    if (otpauthUri) form.append('otpauth_uri', otpauthUri)
+    if (mfaSecret) form.append('mfa_secret', mfaSecret)
+    return request('/api/v2/bsoft/mfa/qrcode', {
+      method: 'POST',
+      body: form,
+    })
+  },
+  deleteBsoftMfa: (username, clearSession = false) =>
+    request(
+      `/api/v2/bsoft/mfa/${encodeURIComponent(username)}?clear_session=${clearSession ? 'true' : 'false'}`,
+      { method: 'DELETE' },
+    ),
+  iniciarBsoftLogin: (username, password) =>
+    request('/api/v2/bsoft/auth/iniciar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    }),
+  confirmarBsoftOtp: (challengeId, codigo) =>
+    request('/api/v2/bsoft/auth/confirmar-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge_id: challengeId, codigo }),
+    }),
+  cancelarBsoftLogin: (challengeId) =>
+    request('/api/v2/bsoft/auth/cancelar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge_id: challengeId }),
+    }),
+
   // Jobs & Upload
   uploadAndValidate: async (file) => {
     const formData = new FormData()

@@ -18,6 +18,7 @@ class BrowserConfig:
     viewport_height: int = 768
     locale: str = "pt-BR"
     record_video_dir: Optional[str] = None
+    storage_state: Optional[dict | str] = None
     user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -79,6 +80,8 @@ class BrowserFactory:
         if cfg.record_video_dir:
             Path(cfg.record_video_dir).mkdir(parents=True, exist_ok=True)
             context_args["record_video_dir"] = cfg.record_video_dir
+        if cfg.storage_state:
+            context_args["storage_state"] = cfg.storage_state
 
         context = browser.new_context(**context_args)
         page = context.new_page()

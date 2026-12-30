@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import time
 from typing import Callable, Optional
+from urllib.parse import urlparse
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 
+from bsoft_auth import BSoftAuthConfig, BSoftAuthenticator
+
 from ...domain.errors import AuthenticationError, NavigationError
+from ...infrastructure.bsoft_mfa import get_session_store, resolve_mfa_secret
 from ..dialog_guard import DialogGuard
 
 
@@ -17,10 +21,84 @@ class LoginPage:
         self.page = page
         self.log = log_callback or (lambda m, l="INFO": None)
 
-    def login(self, usuario: str, senha: str, url_destino: str) -> None:
-        """Executa a autenticação e aguarda o redirecionamento."""
+    @staticmethod
+    def _is_bsoft_authenticated_url(url: str) -> bool:
+        if not url:
+            return False
+        parsed = urlparse(url)
+        path = parsed.path or ""
+        return (
+            "/versoes/" in path
+            and "/autenticacao/" not in path
+            and "montaTelaDuploFator" not in url
+        )
+
+    def _is_2fa_prompt_visible(self) -> bool:
+        try:
+            return bool(
+                self.page.locator("#codigoVerificacao_1").is_visible()
+                or self.page.locator("#swDuploFator_btnEnviar").is_visible()
+            )
+        except Exception:
+            return False
+
+    def login(
+        self,
+        usuario: str,
+        senha: str,
+        url_destino: str,
+        *,
+        mfa_secret: Optional[str] = None,
+        otp_provider: Optional[Callable[[str], str]] = None,
+        session_store=None,
+    ) -> None:
+        """Executa a autenticação (com 2FA via bsoft-auth) e aguarda o redirecionamento."""
         if not usuario or not senha:
             raise AuthenticationError("Usuário e senha são obrigatórios.", reason="Dados Vazios")
+
+        active_store = session_store if session_store is not None else get_session_store()
+        resolved_secret = resolve_mfa_secret(usuario, mfa_secret)
+
+        # 1. Reaproveita sessão autenticada (storage_state pré-carregado) se ainda válida
+        if active_store is not None and active_store.load(usuario) is not None:
+            try:
+                self.page.goto(self.LOGIN_URL, wait_until="domcontentloaded", timeout=15000)
+                if self._is_bsoft_authenticated_url(getattr(self.page, "url", "")):
+                    self.log("[F2] Sessão BSoft reaproveitada (dispositivo autorizado).", "SUCESSO")
+                    if url_destino:
+                        self.page.goto(url_destino, wait_until="domcontentloaded", timeout=30000)
+                    return
+            except Exception:
+                pass
+
+        # 2. Fluxo completo com bsoft-auth quando há segredo TOTP ou otp_provider
+        if resolved_secret or otp_provider is not None:
+            self.log("[F2] Autenticando no BSoft via bsoft-auth (2FA/TOTP)...", "INFO")
+            try:
+                cfg = BSoftAuthConfig(
+                    usuario=usuario,
+                    senha=senha,
+                    mfa_secret=resolved_secret,
+                    base_url=self.LOGIN_URL.rstrip("/"),
+                    trust_device=True,
+                )
+                auth = BSoftAuthenticator(
+                    cfg,
+                    session_store=active_store,
+                    otp_provider=otp_provider,
+                )
+                auth.autenticar_pagina(self.page)
+            except Exception as e:
+                raise AuthenticationError(f"Falha na autenticação 2FA: {e}", reason=str(e))
+
+            self.log("[F2] Login 2FA realizado com sucesso.", "SUCESSO")
+            if url_destino:
+                self.log("[F2] Navegando para o módulo de Conhecimentos...", "INFO")
+                try:
+                    self.page.goto(url_destino, wait_until="domcontentloaded", timeout=30000)
+                except Exception as e:
+                    raise NavigationError(f"Falha ao carregar destino: {e}", url=url_destino, step="Fase 2 - Destino")
+            return
 
         self.log("[F2] Navegando para a página de login...", "INFO")
         try:
@@ -65,6 +143,12 @@ class LoginPage:
                     raise AuthenticationError(f"Alerta de autenticação: {msg}", reason=msg)
 
             # Validação 2FA
+            if self._is_2fa_prompt_visible():
+                raise AuthenticationError(
+                    "Autenticação 2FA necessária. Cadastre o QR Code MFA ou informe o código OTP antes de iniciar.",
+                    reason="2FA Necessário",
+                )
+
             token_field = self.page.locator('input[name="token"]')
             if token_field.count() > 0 and token_field.first.is_visible():
                 self.log("[F2] 2FA detectado. Aguardando até 30s para inserção manual...", "AVISO")

@@ -9,4 +9,5 @@ xlwt==1.3.0
 sentry-sdk[fastapi]==2.72.0
 opentelemetry-sdk==1.45.1
 opentelemetry-exporter-otlp-proto-http[requests]==1.45.1
+bsoft-auth[qr] @ git+https://github.com/TecnologiaLogtudo/Auth_2MA_Bsoft.git
 

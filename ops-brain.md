@@ -118,6 +118,15 @@ Memória compartilhada para coordenação de trabalho entre agentes e projetos. 
 - Mudanças realizadas:
   1. `backend/app/api/routes.py`: adicionado parâmetro `my_session_only: bool = Query(False)` ao endpoint `GET /jobs`. Por padrão (`my_session_only=False`), a listagem retorna todos os jobs ordenados por data para visualização completa, auditoria e métricas do Admin.
   2. `web/src/services/api.js`: atualizado `listJobs(limit, offset, mySessionOnly)` permitindo filtrar a própria sessão apenas se explicitamente solicitado.
+
+## 2026-12-30 — Implantação do `bsoft-auth` (2FA TOTP, Onboarding QR Code e OTP em 2 etapas) + Ajuste de Layout
+- Objetivo: integrar a biblioteca `bsoft-auth[qr]` (`Auth_2MA_Bsoft`) ao Contratos_auto para autenticar no BSoft com 2FA (TOTP sincronizado + dispositivo autorizado por 15 dias), onboarding por print do QR Code e fluxo OTP em 2 etapas, além de liberar a largura horizontal do container principal na UI.
+- Mudanças realizadas:
+  1. Dependências e Docker: adicionado `bsoft-auth[qr]` em `backend/requirements.txt` e `requirements.txt`; atualizado `backend/Dockerfile` com `git`, `ARG GITHUB_TOKEN` e `BSOFT_SESSIONS_DIR=/app/storage/bsoft_sessions`.
+  2. Persistência e API: criada tabela `bsoft_user_mfa` (`backend/app/infrastructure/database.py`), módulo `backend/app/infrastructure/bsoft_mfa.py` (`SecretCipher` com `BSOFT_FERNET_KEY` + `FileSessionStore`) e endpoints `/bsoft/auth/status`, `/bsoft/mfa/qrcode`, `/bsoft/mfa/{username}`, `/bsoft/auth/iniciar`, `/bsoft/auth/confirmar-otp` e `/bsoft/auth/cancelar` em `backend/app/api/routes.py`.
+  3. Automação: `BrowserFactory` (`browser_factory.py`) e `JobWorker` (`worker.py`) passam a carregar `storage_state` do usuário; `LoginPage.login()` (`login_page.py`) usa `BSoftAuthenticator.autenticar_pagina(page)` com suporte a `mfa_secret` e `otp_provider`.
+  4. Frontend: removido `max-w-[1400px]` de `<main>` em `web/src/App.jsx`, adicionada microação `:active` nos botões em `web/src/styles.css`, adicionados endpoints em `web/src/services/api.js` e UI de destaque 2FA + modal de QR Code com passo a passo + opção de código na hora + modal OTP translúcido (`bg-black/35`) em `web/src/components/TabEmissao.jsx`.
+- Riscos e pendências: em produção/Coolify, configurar `GITHUB_TOKEN` (se `Auth_2MA_Bsoft` for privado) e `BSOFT_FERNET_KEY` nas variáveis de ambiente.
   3. `web/src/App.jsx`: blindada a lógica de startup que detecta job em execução (`running`), vinculando o console de emissão (`currentJob`) apenas ao lote desta sessão específica (`session.getJobId()` ou `session_token === browserId`).
   4. `web/src/components/TabHistorico.jsx`: adicionado filtro de escopo ("Todos os Operadores" vs "Apenas Meus Lotes"), permitindo alternar livremente.
   5. `web/src/components/TabAdmin.jsx`: corrigida a exibição de logs na aba "Sessões de Log", formatando linhas de log structured array (`[created_at] [level] message`).

@@ -287,7 +287,7 @@ export default function App() {
           onGoToJob={() => setActiveTab('emissao')}
         />
 
-        <main className="flex-1 min-w-0 px-6 py-6 max-w-[1400px]">
+        <main className="flex-1 min-w-0 px-6 py-6">
           {activeTab === 'emissao' && (
             <TabEmissao
               config={config}

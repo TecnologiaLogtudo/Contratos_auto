@@ -186,9 +186,12 @@ class JobWorker:
         db_items = self.repo.list_job_items(self.job_id)
         excel_proc.sync_with_db(db_items)
         from ..engine.browser_factory import BrowserConfig
+        from .bsoft_mfa import get_session_store
+        saved_state = get_session_store().load(self.usuario) if self.usuario else None
         browser_cfg = BrowserConfig(
             headless=self.headless,
             record_video_dir=str(self.artifacts.get_traces_dir(self.job_id)),
+            storage_state=saved_state,
         )
         runner = ContractRunner(
             usuario=self.usuario,
