@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 
 const ThemeContext = createContext({
-  theme: 'dark',
+  theme: 'light',
   toggleTheme: () => {},
 })
 
@@ -9,9 +9,9 @@ export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('logtudo_theme')
-      return saved || 'dark'
+      return saved === 'dark' || saved === 'light' ? saved : 'light'
     } catch (e) {
-      return 'dark'
+      return 'light'
     }
   })
 

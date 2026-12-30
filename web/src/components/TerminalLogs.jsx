@@ -73,13 +73,13 @@ export default function TerminalLogs({ logs = [], isLive = true }) {
             placeholder="Filtrar log..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="px-2 py-1 text-xs rounded bg-black/40 border border-edge text-ink placeholder-ink-dim focus:outline-none focus:border-accent w-28 sm:w-36"
+            className="px-2 py-1 text-xs rounded bg-app border border-edge text-ink placeholder-ink-dim focus:outline-none focus:border-accent w-28 sm:w-36"
           />
 
           <select
             value={filterLevel}
             onChange={(e) => setFilterLevel(e.target.value)}
-            className="px-2 py-1 text-xs rounded bg-black/40 border border-edge text-ink-muted focus:outline-none focus:border-accent font-mono cursor-pointer"
+            className="px-2 py-1 text-xs rounded bg-app border border-edge text-ink-muted focus:outline-none focus:border-accent font-mono cursor-pointer"
           >
             <option value="TODOS">TODOS</option>
             <option value="INFO">INFO</option>
@@ -94,7 +94,7 @@ export default function TerminalLogs({ logs = [], isLive = true }) {
             className={`p-1.5 rounded text-xs border transition-all cursor-pointer ${
               autoScroll
                 ? 'bg-accent-dim border-accent-edge text-accent'
-                : 'bg-black/40 border-edge text-ink-dim'
+                : 'bg-app border-edge text-ink-dim'
             }`}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

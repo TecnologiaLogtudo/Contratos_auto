@@ -44,6 +44,25 @@
   --terminal-text: #d5dde5;
 }
 
+html.light {
+  --color-app: #f3f6fa;
+  --color-surface: #ffffff;
+  --color-raised: #f0f3f7;
+  --color-edge: #d8dee6;
+  --color-edge-strong: #b8c2cf;
+  --color-ink: #1f2328;
+  --color-ink-muted: #57606a;
+  --color-ink-dim: #6e7781;
+  --color-accent: #0969da;
+  --color-accent-hover: #0550ae;
+  --color-accent-soft: rgba(9, 105, 218, 0.1);
+  --color-ok: #1a7f37;
+  --color-warn: #9a6700;
+  --color-bad: #cf222e;
+  --terminal-bg: #f6f8fa;
+  --terminal-text: #1f2328;
+}
+
 @layer base {
   * {
     margin: 0;
