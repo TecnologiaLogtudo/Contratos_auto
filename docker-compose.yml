@@ -31,8 +31,11 @@ services:
       - AUTOMACAO_ATRASOETAPAS=${AUTOMACAO_ATRASOETAPAS:-0.05}
       - AUTOMACAO_DADOS_KM=${AUTOMACAO_DADOS_KM:-20}
       - AUTOMACAO_ACEITAR_FRETE_MINIMO=${AUTOMACAO_ACEITAR_FRETE_MINIMO:-True}
+      - BSOFT_FERNET_KEY=${BSOFT_FERNET_KEY:-}
+      - BSOFT_SESSIONS_DIR=/app/storage/bsoft_sessions
     volumes:
       - app_data:/app/backend/app/data
+      - bsoft_sessions:/app/storage/bsoft_sessions
     expose:
       - "8000"
     healthcheck:
@@ -76,3 +79,4 @@ services:
 
 volumes:
   app_data:
+  bsoft_sessions:

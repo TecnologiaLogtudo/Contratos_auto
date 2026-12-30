@@ -284,103 +284,13 @@ export default function TabEmissao({
           </div>
 
           {credsSaved && !credsEditing ? (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-raised border border-edge">
-                <span className="w-2.5 h-2.5 rounded-full bg-ok shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-ink-muted">Conectado como</p>
-                  <p className="font-mono text-sm font-semibold text-ink truncate">
-                    {config.login}
-                  </p>
-                </div>
-              </div>
-
-              <div
-                className={`rounded-lg border p-3.5 space-y-2.5 ${
-                  authStatus?.has_mfa_secret || authStatus?.has_saved_session
-                    ? 'border-ok/30 bg-ok/5'
-                    : otpOnDemand
-                    ? 'border-accent/35 bg-accent-soft'
-                    : 'border-warn/50 bg-warn/10'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-sm font-bold text-ink leading-snug">
-                      {authStatus?.has_mfa_secret
-                        ? 'Autenticação em 2 Fatores (2FA) Ativa'
-                        : authStatus?.has_saved_session
-                        ? 'Dispositivo Autorizado no BSoft (15 dias)'
-                        : otpOnDemand
-                        ? '2FA: Código OTP será solicitado ao iniciar'
-                        : 'Configure a Autenticação em 2 Fatores (2FA) para acessar o BSoft'}
-                    </p>
-                    <p className="text-xs text-ink-muted leading-relaxed">
-                      {authStatus?.has_mfa_secret
-                        ? 'QR Code cadastrado. O login e o código de 6 dígitos serão preenchidos automaticamente.'
-                        : authStatus?.has_saved_session
-                        ? 'Sua sessão está autorizada. Você pode iniciar a automação normalmente.'
-                        : otpOnDemand
-                        ? 'Ao iniciar a automação, exibiremos um campo para você digitar o código de 6 dígitos do seu autenticador.'
-                        : 'O BSoft exige verificação em 2 etapas. Cadastre o print do QR Code para login automático ou escolha informar o código na hora.'}
-                    </p>
-                  </div>
-                  <span
-                    className={`pill shrink-0 ${
-                      authStatus?.has_mfa_secret
-                        ? 'pill-success'
-                        : authStatus?.has_saved_session || otpOnDemand
-                        ? 'pill-primary'
-                        : 'pill-warn'
-                    }`}
-                  >
-                    {authStatus?.has_mfa_secret
-                      ? '2FA Automático'
-                      : authStatus?.has_saved_session
-                      ? 'Sessão 15d'
-                      : otpOnDemand
-                      ? 'OTP na hora'
-                      : 'Pendente'}
-                  </span>
-                </div>
-
-                {!hasActiveJob && (
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMfaError('')
-                        setMfaModalOpen(true)
-                      }}
-                      className="btn btn-primary text-xs py-1.5 px-3"
-                    >
-                      {authStatus?.has_mfa_secret ? 'Atualizar QR Code 2FA' : 'Configurar 2FA (QR Code)'}
-                    </button>
-                    {!authStatus?.has_mfa_secret && !authStatus?.has_saved_session && !otpOnDemand && (
-                      <button
-                        type="button"
-                        onClick={handleChooseOtpOnDemand}
-                        className="btn btn-secondary text-xs py-1.5 px-3"
-                      >
-                        Informar código durante a automação
-                      </button>
-                    )}
-                    {otpOnDemand && !authStatus?.has_mfa_secret && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpOnDemand(false)
-                          try {
-                            localStorage.removeItem('logtudo_contratos_otp_ondemand')
-                          } catch {}
-                        }}
-                        className="text-xs text-ink-muted hover:text-ink underline cursor-pointer"
-                      >
-                        Voltar para opção QR Code
-                      </button>
-                    )}
-                  </div>
-                )}
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-raised border border-edge">
+              <span className="w-2.5 h-2.5 rounded-full bg-ok shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-ink-muted">Conectado como</p>
+                <p className="font-mono text-sm font-semibold text-ink truncate">
+                  {config.login}
+                </p>
               </div>
             </div>
           ) : (
@@ -420,6 +330,94 @@ export default function TabEmissao({
               </button>
             </div>
           )}
+
+          <div
+            className={`mt-3 rounded-lg border p-3.5 space-y-2.5 ${
+              authStatus?.has_mfa_secret || authStatus?.has_saved_session
+                ? 'border-ok/30 bg-ok/5'
+                : otpOnDemand
+                ? 'border-accent/35 bg-accent-soft'
+                : 'border-warn/50 bg-warn/10'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-ink leading-snug">
+                  {authStatus?.has_mfa_secret
+                    ? 'Autenticação em 2 Fatores (2FA) Ativa'
+                    : authStatus?.has_saved_session
+                    ? 'Dispositivo Autorizado no BSoft (15 dias)'
+                    : otpOnDemand
+                    ? '2FA: Código OTP será solicitado ao iniciar'
+                    : 'Configure a Autenticação em 2 Fatores (2FA) para acessar o BSoft'}
+                </p>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  {authStatus?.has_mfa_secret
+                    ? 'QR Code cadastrado. O login e o código de 6 dígitos serão preenchidos automaticamente.'
+                    : authStatus?.has_saved_session
+                    ? 'Sua sessão está autorizada. Você pode iniciar a automação normalmente.'
+                    : otpOnDemand
+                    ? 'Ao iniciar a automação, exibiremos um campo para você digitar o código de 6 dígitos do seu autenticador.'
+                    : 'O BSoft exige verificação em 2 etapas. Cadastre o print do QR Code para login automático ou escolha informar o código na hora.'}
+                </p>
+              </div>
+              <span
+                className={`pill shrink-0 ${
+                  authStatus?.has_mfa_secret
+                    ? 'pill-success'
+                    : authStatus?.has_saved_session || otpOnDemand
+                    ? 'pill-primary'
+                    : 'pill-warn'
+                }`}
+              >
+                {authStatus?.has_mfa_secret
+                  ? '2FA Automático'
+                  : authStatus?.has_saved_session
+                  ? 'Sessão 15d'
+                  : otpOnDemand
+                  ? 'OTP na hora'
+                  : 'Pendente'}
+              </span>
+            </div>
+
+            {!hasActiveJob && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMfaError('')
+                    setMfaModalOpen(true)
+                  }}
+                  className="btn btn-primary text-xs py-1.5 px-3"
+                >
+                  {authStatus?.has_mfa_secret ? 'Atualizar QR Code 2FA' : 'Configurar 2FA (QR Code)'}
+                </button>
+                {!authStatus?.has_mfa_secret && !authStatus?.has_saved_session && !otpOnDemand && (
+                  <button
+                    type="button"
+                    onClick={handleChooseOtpOnDemand}
+                    className="btn btn-secondary text-xs py-1.5 px-3"
+                  >
+                    Informar código durante a automação
+                  </button>
+                )}
+                {otpOnDemand && !authStatus?.has_mfa_secret && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpOnDemand(false)
+                      try {
+                        localStorage.removeItem('logtudo_contratos_otp_ondemand')
+                      } catch {}
+                    }}
+                    className="text-xs text-ink-muted hover:text-ink underline cursor-pointer"
+                  >
+                    Voltar para opção QR Code
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Card Planilha de CTEs */}
